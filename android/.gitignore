@@ -1,0 +1,15 @@
+.gradle/
+build/
+/local.properties
+/.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+# Firebase project config: not secret, but kept out of the repository
+app/google-services.json
+# Signing keys
+*.jks
+*.keystore
+keystore.properties

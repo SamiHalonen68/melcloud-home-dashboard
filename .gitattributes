@@ -1,0 +1,9 @@
+# Files run on the server always use LF line endings (also in a Windows checkout)
+*.sh        text eol=lf
+deploy/**   text eol=lf
+# PowerShell scripts use Windows line endings
+*.ps1       text eol=crlf
+# Gradle-wrapper
+gradlew     text eol=lf
+*.bat       text eol=crlf
+*.jar       binary

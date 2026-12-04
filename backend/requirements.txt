@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn>=0.30
+SQLAlchemy>=2.0
+PyMySQL>=1.1
+cryptography>=42       # needed by PyMySQL for MySQL 8 caching_sha2_password authentication
+pymelcloudhome>=0.3    # MELCloud Home; logs in with a headless browser (pyppeteer), see README: Google Chrome
+oma-helen-cli==1.8.0   # electricity consumption from Oma Helen (unofficial API; pinned because Helen changes it)
+tzdata                 # time zone data for zoneinfo on Windows (Linux uses the system's)
+pytest>=8

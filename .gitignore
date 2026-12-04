@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.env
+!*.env.example
+node_modules/
+frontend/dist/
+*.local.sql
+.app_password.txt
+.claude/settings.local.json

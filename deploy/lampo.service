@@ -1,0 +1,27 @@
+# sudo cp deploy/lampo.service /etc/systemd/system/ && sudo systemctl daemon-reload
+# sudo systemctl enable --now lampo
+[Unit]
+Description=Lampo – heat pump control (MELCloud Home)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=lampo
+Group=lampo
+WorkingDirectory=/opt/lampo/backend
+EnvironmentFile=/etc/lampo/lampo.env
+Environment=FRONTEND_DIST=/opt/lampo/frontend/dist
+# Listens locally only. It is exposed through nginx (or tailscale serve).
+# For the /var/www installation, paths and --root-path come from lampo-www.override.conf.
+ExecStart=/opt/lampo/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --ws none --proxy-headers
+Restart=always
+RestartSec=10
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
