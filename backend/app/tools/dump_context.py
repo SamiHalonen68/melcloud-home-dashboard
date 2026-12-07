@@ -21,22 +21,31 @@ from typing import Any
 os.environ.setdefault("SECRET_KEY", "dump")
 os.environ.setdefault("APP_PASSWORD_HASH", "dump")
 
-SENSITIVE = ("email", "firstname", "lastname", "surname", "phone", "address", "latitude", "longitude",
-             "postcode", "postalcode", "zip", "street", "city", "serial", "token", "password", "secret")
+# Matched against the words of a camelCase key ("macAddress" -> mac, address), not substrings,
+# so e.g. "immersionHeaterCapacity" is not mistaken for "city".
+SENSITIVE = {"email", "firstname", "lastname", "surname", "phone", "address", "latitude", "longitude",
+             "postcode", "postalcode", "zip", "street", "city", "serial", "token", "password", "secret"}
 ID_KEYS = ("id", "userid", "buildingid", "unitid", "systemid", "connectedinterfaceidentifier")
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}")
+
+
+def _words(key: str) -> set[str]:
+    return {w.lower() for w in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", key)} | {key.lower()}
 
 
 def mask(value: Any, key: str = "") -> Any:
     """Recursively masks personal data so the output can be shared."""
     k = key.lower()
     if isinstance(value, dict):
-        return {kk: mask(vv, kk) for kk, vv in value.items()}
+        # A free-text "name" (e.g. a building named after its street address) is masked;
+        # the name of a {"name", "value"} setting entry is a technical key and is kept.
+        return {kk: ("***" if kk == "name" and "value" not in value and isinstance(vv, str) else mask(vv, kk))
+                for kk, vv in value.items()}
     if isinstance(value, list):
         return [mask(v, key) for v in value]
     if value is None or isinstance(value, bool):
         return value
-    if any(s in k for s in SENSITIVE):
+    if _words(key) & SENSITIVE:
         return "***"
     if k in ID_KEYS and isinstance(value, str) and len(value) > 4:
         return "…" + value[-4:]
