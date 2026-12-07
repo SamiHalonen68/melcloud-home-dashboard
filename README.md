@@ -556,7 +556,7 @@ backend/app/
   notify.py        ntfy and FCM notifications
   api.py           REST API
   main.py          FastAPI app, optionally serves the frontend
-  tools/           hash_password, dump_raw, helen_test
+  tools/           hash_password, dump_raw, dump_context (full MELCloud data, masked), helen_test
 frontend/src/      Vue 3: views/ (status, history, electricity, alerts, rules), components/
 android/           phone app, Wear OS app, shared core module
 deploy/            systemd unit and override, nginx snippets, MySQL setup, lampo-deploy
