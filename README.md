@@ -37,6 +37,8 @@ output are in English.
   optionally used as the outdoor temperature.
 - **Electricity consumption:** daily consumption from the Finnish electricity company
   Helen (Oma Helen).
+- **Electricity spot prices:** Finnish day-ahead prices for today and tomorrow
+  (15-minute periods) from ENTSO-E, or from Elering without an API key.
 - **Safety limits enforced on the server**; switching the heat pump off is disabled by
   default.
 
@@ -47,6 +49,7 @@ output are in English.
 [Wear OS app] ───┼─ HTTPS ─> nginx /lampo/ ─> FastAPI ┼─ MELCloud Home ─> heat pump
 [Browser/Vue 3] ─┘         (static frontend)          ├─ Mobile Alerts cloud (WeatherHub sensors)
                                                       ├─ Oma Helen (daily electricity consumption)
+                                                      ├─ ENTSO-E / Elering (spot prices)
                                                       └─ ntfy / Firebase Cloud Messaging (push)
 ```
 
@@ -353,6 +356,34 @@ HELEN_PASSWORD='password'
 - If Helen changes its API, fetching may stop until the library is updated. Errors are shown
   on the electricity page and in the service log.
 
+### 13. Electricity spot prices
+
+The electricity page shows Finland's day-ahead spot prices for today and tomorrow in c/kWh
+including VAT. This works out of the box with the keyless Elering API; for the official
+source, get a free ENTSO-E token:
+
+1. Register at <https://transparency.entsoe.eu>.
+2. E-mail `transparency@entsoe.eu` with the subject "Restful API access" and your account's
+   e-mail address in the message.
+3. When access is granted, generate the token under *My Account Settings* and add it:
+
+```
+ENTSOE_TOKEN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+
+- `SPOT_SOURCE=auto` (default) uses ENTSO-E when a token is set, otherwise Elering;
+  `entsoe`, `elering` or `off` choose the preferred source explicitly.
+- The other source is a fallback: if the preferred one fails, the same fetch is made from the
+  other one (ENTSO-E only when a token is set). The electricity page shows when the fallback
+  was used.
+- Both sources give the market price in €/MWh without VAT; `SPOT_VAT_PCT` (default 25.5) is
+  added to positive prices only. Contract margins and transfer fees are not included.
+- Prices for yesterday, today and tomorrow are stored in `spot_prices`. Tomorrow's prices are
+  published around 14:00 Finnish time; until they arrive, Lampo checks every 15 minutes from
+  13:15, otherwise a few times a day.
+- `GET /api/spot/prices?days=2` returns the prices grouped by day; `POST /api/spot/refresh`
+  fetches immediately.
+
 ### Alternative: Tailscale only
 
 If you don't want the service on the internet at all, skip the nginx step and build the
@@ -466,6 +497,8 @@ GET  /api/sensors                           WeatherHub sensors (also in /api/sta
 GET  /api/sensors/{id}/history?hours=24     sensor history (t1–t4, h)
 GET  /api/energy/daily?days=30              daily electricity consumption (Oma Helen)
 POST /api/energy/refresh                    fetch from Oma Helen immediately
+GET  /api/spot/prices?days=2                spot prices from today on, c/kWh incl. VAT
+POST /api/spot/refresh                      fetch spot prices immediately
 POST /api/push/register                     {"token": "<FCM token>", "platform": "android", "name": "Pixel 8"}
 POST /api/push/unregister                   {"token": "<FCM token>"}
 GET  /api/push/devices                      registered devices (token tail only)
@@ -489,7 +522,7 @@ switched off from the MELCloud app or the unit itself.
 
 ### Tests
 
-Alert engine, normalization, authentication, sensors, energy fetching and the service flow:
+Alert engine, normalization, authentication, sensors, energy and spot price fetching and the service flow:
 
 ```bash
 cd backend && pytest
@@ -516,6 +549,7 @@ backend/app/
   melcloud.py      MELCloud Home connection + simulated device
   sensors.py       Mobile Alerts / WeatherHub sensors
   energy.py        Oma Helen daily electricity consumption
+  spot.py          spot prices (ENTSO-E / Elering)
   service.py       polling, alert evaluation, commands
   db.py            MySQL (SQLAlchemy)
   notify.py        ntfy and FCM notifications

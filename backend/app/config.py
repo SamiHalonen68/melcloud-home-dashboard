@@ -70,6 +70,13 @@ class Settings:
     # How many recent days are re-fetched every time (late and corrected readings)
     helen_fetch_days: int = field(default_factory=lambda: min(366, max(2, _int("HELEN_FETCH_DAYS", 35))))
 
+    # Day-ahead spot prices for Finland (see app/spot.py).
+    # auto = ENTSO-E if ENTSOE_TOKEN is set, otherwise Elering; entsoe | elering | off
+    spot_source: str = field(default_factory=lambda: _env("SPOT_SOURCE", "auto"))
+    entsoe_token: str = field(default_factory=lambda: _env("ENTSOE_TOKEN"))
+    # VAT added to the prices shown (Finland's general rate)
+    spot_vat_pct: float = field(default_factory=lambda: _float("SPOT_VAT_PCT", 25.5))
+
     # May the heat pump be switched off from Lampo? Not by default: only switching on is allowed,
     # so heating cannot be stopped by accident (it can still be switched off in MELCloud/on the unit).
     allow_power_off: bool = field(default_factory=lambda: _bool("ALLOW_POWER_OFF", False))

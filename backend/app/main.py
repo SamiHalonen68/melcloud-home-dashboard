@@ -15,6 +15,7 @@ from .energy import EnergyService
 from .melcloud import create_client
 from .notify import create_notifier
 from .service import HeatService
+from .spot import SpotService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -25,13 +26,17 @@ async def lifespan(app: FastAPI):
     db = Database(settings.database_url)
     service = HeatService(settings, db, create_client(settings), create_notifier(settings, db))
     energy = EnergyService(settings, db)
+    spot = SpotService(settings, db)
     app.state.settings = settings
     app.state.service = service
     app.state.energy = energy
+    app.state.spot = spot
     await service.start()      # also creates the tables, so energy fetching starts only after this
     await energy.start()
+    await spot.start()
     _mount_frontend(app, settings.frontend_dist)
     yield
+    await spot.stop()
     await energy.stop()
     await service.stop()
 

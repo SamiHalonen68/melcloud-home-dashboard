@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { api, fmtTime } from '../api.js'
 import BarChart from '../components/BarChart.vue'
+import SpotPriceCard from '../components/SpotPriceCard.vue'
 
 const RANGES = [{ d: 7, label: '7 vrk' }, { d: 30, label: '30 vrk' }, { d: 90, label: '90 vrk' }]
 const days = ref(30)
@@ -62,6 +63,9 @@ onMounted(load)
 </script>
 
 <template>
+  <h1 style="margin-bottom: 1rem">Sähkön hinta</h1>
+  <SpotPriceCard />
+
   <div class="row between wrap" style="margin-bottom: 1rem">
     <h1>Sähkönkulutus</h1>
     <div v-if="data?.enabled" class="row wrap">

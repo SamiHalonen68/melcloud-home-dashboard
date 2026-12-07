@@ -145,6 +145,16 @@ class EnergyDayRow(Base):
     updated: Mapped[datetime] = mapped_column(TS3)
 
 
+class SpotPriceRow(Base):
+    """Day-ahead spot price of one market period (15 or 60 min). ts = period start in UTC."""
+    __tablename__ = "spot_prices"
+    ts: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    eur_mwh: Mapped[float] = mapped_column(Float)          # without VAT
+    source: Mapped[str] = mapped_column(String(16))
+    updated: Mapped[datetime] = mapped_column(TS3)
+
+
 class PushDeviceRow(Base):
     """FCM registration of the Android app. The token rotates now and then; the app registers the new one."""
     __tablename__ = "push_devices"
@@ -256,6 +266,24 @@ class Database:
                              .where(EnergyDayRow.day >= start, EnergyDayRow.day <= end)
                              .order_by(EnergyDayRow.day))
             return [DailyEnergy(r.day, r.kwh, r.spot_price, r.temperature) for r in rows]
+
+    # -- spot prices -------------------------------------------------------
+    def save_spot_prices(self, prices: Iterable[Any], source: Optional[str]) -> None:
+        """prices: spot.SpotPrice objects. An existing period is overwritten."""
+        now = utcnow()
+        with self.Session.begin() as s:
+            for p in prices:
+                s.merge(SpotPriceRow(ts=naive_utc(p.ts), minutes=p.minutes, eur_mwh=p.eur_mwh,
+                                     source=source or "?", updated=now))
+
+    def spot_prices(self, start: datetime, end: datetime) -> list[Any]:
+        """Periods with start <= ts < end (aware datetimes), oldest first."""
+        from .spot import SpotPrice
+        with self.Session() as s:
+            rows = s.scalars(select(SpotPriceRow)
+                             .where(SpotPriceRow.ts >= naive_utc(start), SpotPriceRow.ts < naive_utc(end))
+                             .order_by(SpotPriceRow.ts))
+            return [SpotPrice(r.ts.replace(tzinfo=timezone.utc), r.minutes, r.eur_mwh) for r in rows]
 
     # -- rules -------------------------------------------------------------
     def rules(self) -> list[AlertRuleRow]:

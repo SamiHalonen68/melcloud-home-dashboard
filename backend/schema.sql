@@ -75,6 +75,14 @@ CREATE TABLE IF NOT EXISTS energy_daily (     -- daily electricity consumption (
   updated     DATETIME(3) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS spot_prices (      -- day-ahead spot prices for Finland (ENTSO-E / Elering)
+  ts       DATETIME    PRIMARY KEY,           -- period start, UTC
+  minutes  INT         NOT NULL,              -- period length (15 or 60)
+  eur_mwh  FLOAT       NOT NULL,              -- market price without VAT
+  source   VARCHAR(16) NOT NULL,
+  updated  DATETIME(3) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS push_devices (     -- FCM tokens of the Android app
   id        INT AUTO_INCREMENT PRIMARY KEY,
   token     VARCHAR(512) NOT NULL UNIQUE,

@@ -105,6 +105,21 @@ async def energy_refresh(request: Request) -> dict[str, Any]:
     return {"ok": ok, "last_error": energy.last_error}
 
 
+@router.get("/spot/prices", dependencies=[Depends(require_auth)])
+async def spot_prices(request: Request, days: int = 2) -> dict[str, Any]:
+    """Spot prices (c/kWh incl. VAT) from today on, grouped by Finnish calendar day."""
+    return await request.app.state.spot.prices(min(max(days, 1), 7))
+
+
+@router.post("/spot/refresh", dependencies=[Depends(require_auth)])
+async def spot_refresh(request: Request) -> dict[str, Any]:
+    spot = request.app.state.spot
+    if not spot.enabled:
+        raise HTTPException(409, "Pörssihintojen haku ei ole käytössä (SPOT_SOURCE)")
+    ok = await spot.fetch_now()
+    return {"ok": ok, "last_error": spot.last_error}
+
+
 @router.get("/debug/raw", dependencies=[Depends(require_auth)])
 async def raw(request: Request) -> Any:
     """Raw MELCloud data. Shows the actual key names for normalize.py."""
