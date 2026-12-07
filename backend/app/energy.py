@@ -4,6 +4,9 @@ Helen publishes meter readings with about a one-day delay, so daily consumption 
 in the background every few hours and stored in the energy_daily table. Every fetch re-reads
 the last HELEN_FETCH_DAYS days so late and corrected readings are updated.
 
+Last year's comparison: the same range 364 days earlier (52 weeks, so weekdays match). Older
+days are back-filled once per process start (HELEN_HISTORY_DAYS), fetching only missing days.
+
 Login: Oma Helen username and password (HELEN_USERNAME, HELEN_PASSWORD).
 The library does not support bank ID authentication.
 """
@@ -23,6 +26,10 @@ if TYPE_CHECKING:
 log = logging.getLogger("lampo.energy")
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
+# Comparison offset: 52 weeks keeps weekdays aligned (Monday vs. Monday)
+YEAR_AGO = timedelta(days=364)
+# Longest range asked from Helen in one request during the history back-fill
+CHUNK_DAYS = 120
 
 
 class EnergyError(Exception):
@@ -101,6 +108,16 @@ class HelenClient:
         return await asyncio.to_thread(self._fetch_sync, start, end)
 
 
+def chunks(start: date, end: date, size: int = CHUNK_DAYS) -> list[tuple[date, date]]:
+    """[start, end] split into consecutive ranges of at most size days."""
+    out = []
+    while start <= end:
+        stop = min(end, start + timedelta(days=size - 1))
+        out.append((start, stop))
+        start = stop + timedelta(days=1)
+    return out
+
+
 class EnergyService:
     def __init__(self, settings: "Settings", db: "Database",
                  client: Optional[HelenClient] = None,
@@ -114,6 +131,7 @@ class EnergyService:
         self.last_error: Optional[str] = None
         self._task: Optional[asyncio.Task] = None
         self._lock = asyncio.Lock()
+        self._history_done = False
 
     @property
     def enabled(self) -> bool:
@@ -153,18 +171,57 @@ class EnergyService:
             self.last_fetch = datetime.now(timezone.utc)
             self.last_error = None
             log.info("Helen: stored consumption for %d days (%s – %s)", len(days), start, end)
+            if not self._history_done:
+                await self._backfill(start - timedelta(days=1))
             return True
+
+    async def _backfill(self, end: date) -> None:
+        """Fetches the missing days of the last HELEN_HISTORY_DAYS once (last year's comparison).
+        Days Helen has no reading for (e.g. before the contract) are re-asked at the next start."""
+        start = self._today() - timedelta(days=self.s.helen_history_days)
+        if start > end:
+            self._history_done = True
+            return
+        have = {d.day for d in await asyncio.to_thread(self.db.energy_days, start, end)}
+        missing = [start + timedelta(days=i) for i in range((end - start).days + 1)
+                   if start + timedelta(days=i) not in have]
+        if not missing:
+            self._history_done = True
+            return
+        stored = 0
+        try:
+            for a, b in chunks(missing[0], missing[-1]):
+                if not any(a <= d <= b for d in missing):
+                    continue
+                days = await self.client.fetch(a, b)
+                await asyncio.to_thread(self.db.save_energy_days, days)
+                stored += len(days)
+        except Exception as e:
+            # Not shown as an error: current data is fine, the back-fill is retried at the next fetch
+            log.warning("Helen history back-fill failed: %s: %s", type(e).__name__, e)
+            return
+        self._history_done = True
+        log.info("Helen: back-filled %d history days (%s – %s)", stored, missing[0], missing[-1])
 
     async def daily(self, days: int) -> dict[str, Any]:
         end = self._today() - timedelta(days=1)
         start = end - timedelta(days=days - 1)
         rows = await asyncio.to_thread(self.db.energy_days, start, end)
+        p_start, p_end = start - YEAR_AGO, end - YEAR_AGO
+        prev = await asyncio.to_thread(self.db.energy_days, p_start, p_end)
         return {
             "enabled": self.enabled,
             "start": start.isoformat(),
             "end": end.isoformat(),
             "days": [r.to_dict() for r in rows],
             "total_kwh": round(sum(r.kwh for r in rows), 2),
+            # The same range 52 weeks earlier; days[i] corresponds to the current day + 364 days
+            "previous": {
+                "start": p_start.isoformat(),
+                "end": p_end.isoformat(),
+                "days": [r.to_dict() for r in prev],
+                "total_kwh": round(sum(r.kwh for r in prev), 2),
+            },
             "last_fetch": self.last_fetch.isoformat() if self.last_fetch else None,
             "last_error": self.last_error,
         }

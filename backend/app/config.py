@@ -69,6 +69,9 @@ class Settings:
     helen_interval_h: float = field(default_factory=lambda: max(1.0, _float("HELEN_INTERVAL_H", 6)))
     # How many recent days are re-fetched every time (late and corrected readings)
     helen_fetch_days: int = field(default_factory=lambda: min(366, max(2, _int("HELEN_FETCH_DAYS", 35))))
+    # History kept for last year's comparison, fetched once per start (0 = off). 730 covers
+    # the comparison of the longest (366-day) range.
+    helen_history_days: int = field(default_factory=lambda: min(1100, max(0, _int("HELEN_HISTORY_DAYS", 730))))
 
     # Day-ahead spot prices for Finland (see app/spot.py).
     # auto = ENTSO-E if ENTSOE_TOKEN is set, otherwise Elering; entsoe | elering | off

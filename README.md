@@ -353,6 +353,9 @@ HELEN_PASSWORD='password'
   fetched every `HELEN_INTERVAL_H` (default 6 h), and each fetch re-reads the last
   `HELEN_FETCH_DAYS` days (default 35) so late and corrected readings are updated
   (`energy_daily`).
+- Last year's comparison: the consumption chart marks each day's consumption 52 weeks earlier
+  (same weekday). The history is back-filled once per service start; `HELEN_HISTORY_DAYS`
+  (default 730, `0` = off) sets how far back, and only days missing from the database are fetched.
 - `POST /api/energy/refresh` fetches immediately; `GET /api/energy/daily?days=30` returns the days.
 - If Helen changes its API, fetching may stop until the library is updated. Errors are shown
   on the electricity page and in the service log.
