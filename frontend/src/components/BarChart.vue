@@ -1,7 +1,6 @@
 <script setup>
 // Lightweight SVG bar chart for daily values without external libraries.
-// days: [{ date: 'YYYY-MM-DD', value: number | null, prev?: { date, value } | null, ... }] – a missing day = an empty slot.
-// prev (optional) is a comparison value (e.g. a year earlier), drawn as a horizontal marker over the slot.
+// days: [{ date: 'YYYY-MM-DD', value: number | null, ... }] – a missing day = an empty slot.
 // Bars at most 24 px wide, rounded top, square base; hover shows the day's details.
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 
@@ -13,9 +12,6 @@ const props = defineProps({
   digits: { type: Number, default: 1 },
   // Extra tooltip lines: (day) => ['ulkona −9,5 °C', ...]
   extra: { type: Function, default: null },
-  // Tooltip label of the comparison value (days[i].prev)
-  prevLabel: { type: String, default: 'vertailu' },
-  prevColor: { type: String, default: 'var(--text)' },
 })
 
 const PAD = { l: 40, r: 8, t: 12, b: 26 }
@@ -39,7 +35,7 @@ const slot = computed(() => plotW.value / Math.max(1, props.days.length))
 const barW = computed(() => Math.max(2, Math.min(MAX_BAR, slot.value - 2)))   // at least a 2 px gap between bars
 
 const yMax = computed(() => {
-  const max = Math.max(0, ...props.days.map((d) => Math.max(d.value ?? 0, d.prev?.value ?? 0)))
+  const max = Math.max(0, ...props.days.map((d) => d.value ?? 0))
   if (max <= 0) return 1
   const step = niceStep(max / 4)
   return Math.ceil(max / step) * step
@@ -70,14 +66,6 @@ function barPath(i, v) {
   const yt = y(v)
   const r = Math.min(R, w / 2, Math.max(0, yb - yt))
   return `M${x0},${yb}V${yt + r}Q${x0},${yt} ${x0 + r},${yt}H${x1 - r}Q${x1},${yt} ${x1},${yt + r}V${yb}Z`
-}
-
-// Comparison marker: a bit wider than the bar so it shows over a taller bar too
-function prevLine(i, v) {
-  const w = Math.min(barW.value + 6, slot.value)
-  const x0 = slotX(i) + (slot.value - w) / 2
-  const yv = y(v)
-  return { x1: x0, x2: x0 + w, y1: yv, y2: yv }
 }
 
 const fmtDay = (iso, opts) => new Date(`${iso}T12:00:00`).toLocaleDateString('fi-FI', opts)
@@ -115,9 +103,6 @@ const tipLeft = computed(() =>
         <g v-for="(d, i) in days" :key="d.date">
           <path v-if="d.value != null && d.value > 0" :d="barPath(i, d.value)" :fill="color"
                 :opacity="hover == null || hover === i ? 1 : 0.55" />
-          <line v-if="d.prev?.value != null" v-bind="prevLine(i, d.prev.value)" :stroke="prevColor"
-                :stroke-width="slot >= 6 ? 2 : 1.5" stroke-linecap="round"
-                :opacity="hover == null || hover === i ? 0.85 : 0.45" />
           <!-- Hit area spans the whole day slot, larger than the bar -->
           <rect :x="slotX(i)" :y="PAD.t" :width="slot" :height="plotH" fill="transparent"
                 @mouseenter="hover = i" @touchstart.passive="hover = i" />
@@ -127,10 +112,6 @@ const tipLeft = computed(() =>
         <div class="muted">{{ fmtDay(hoverDay.date, { weekday: 'short', day: 'numeric', month: 'numeric' }) }}</div>
         <div v-if="hoverDay.value != null"><b class="tabular">{{ fmtVal(hoverDay.value) }}</b> {{ unit }}</div>
         <div v-else class="muted">ei lukemaa</div>
-        <div v-if="hoverDay.prev" class="muted">
-          {{ prevLabel }} ({{ fmtDay(hoverDay.prev.date, { day: 'numeric', month: 'numeric', year: 'numeric' }) }}):
-          <span class="tabular">{{ hoverDay.prev.value != null ? `${fmtVal(hoverDay.prev.value)} ${unit}` : '–' }}</span>
-        </div>
         <div v-for="(line, k) in (extra ? extra(hoverDay) : [])" :key="k" class="muted">{{ line }}</div>
       </div>
     </template>
