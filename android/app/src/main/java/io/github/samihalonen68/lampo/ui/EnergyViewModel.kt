@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.samihalonen68.lampo.data.EnergyDaily
 import io.github.samihalonen68.lampo.data.LampoRepository
 import io.github.samihalonen68.lampo.data.SessionExpiredException
+import io.github.samihalonen68.lampo.data.SpotPrices
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -16,14 +17,36 @@ data class EnergyUi(
     val loading: Boolean = false,
     val refreshing: Boolean = false,
     val error: String? = null,
+    val spot: SpotPrices? = null,
+    val spotError: String? = null,
+    /** 0 = today, 1 = tomorrow */
+    val spotDay: Int = 0,
 )
 
-/** Electricity consumption (Oma Helen) from the server: GET /api/energy/daily, POST /api/energy/refresh. */
+/**
+ * Electricity consumption (Oma Helen) and spot prices from the server:
+ * GET /api/energy/daily, POST /api/energy/refresh, GET /api/spot/prices.
+ */
 class EnergyViewModel(private val repo: LampoRepository) : ViewModel() {
     private val _ui = MutableStateFlow(EnergyUi())
     val ui = _ui.asStateFlow()
 
+    fun selectSpotDay(i: Int) = _ui.update { it.copy(spotDay = i) }
+
+    fun loadSpot() {
+        viewModelScope.launch {
+            try {
+                val s = repo.call { spotPrices(days = 2) }
+                _ui.update { it.copy(spot = s, spotError = null, spotDay = it.spotDay.coerceAtMost(s.days.size - 1).coerceAtLeast(0)) }
+            } catch (_: SessionExpiredException) {
+            } catch (e: Exception) {
+                _ui.update { it.copy(spotError = e.message) }
+            }
+        }
+    }
+
     fun load(days: Int = _ui.value.days) {
+        if (days == _ui.value.days || _ui.value.spot == null) loadSpot()
         viewModelScope.launch {
             _ui.update { it.copy(days = days, loading = true) }
             try {

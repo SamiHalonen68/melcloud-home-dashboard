@@ -9,6 +9,8 @@ import io.github.samihalonen68.lampo.data.EnergyDay
 import io.github.samihalonen68.lampo.data.LampoApi
 import io.github.samihalonen68.lampo.data.LampoRepository
 import io.github.samihalonen68.lampo.data.SessionExpiredException
+import io.github.samihalonen68.lampo.data.SpotDay
+import io.github.samihalonen68.lampo.data.today
 import io.github.samihalonen68.lampo.data.Status
 import io.github.samihalonen68.lampo.data.TempBody
 import kotlinx.coroutines.Job
@@ -54,6 +56,19 @@ class WearViewModel(private val repo: LampoRepository) : ViewModel() {
         }
     }
 
+    /** Today's spot prices; null if disabled or not available. */
+    private val _spot = MutableStateFlow<SpotDay?>(null)
+    val spot = _spot.asStateFlow()
+
+    suspend fun loadSpot() {
+        try {
+            val s = repo.call { spotPrices(days = 1) }
+            _spot.value = if (s.enabled) s.today() else null
+        } catch (_: Exception) {
+            // not critical: keep showing the previous value
+        }
+    }
+
     suspend fun loadStatus() {
         try {
             _status.value = repo.call { status() }
@@ -72,6 +87,7 @@ class WearViewModel(private val repo: LampoRepository) : ViewModel() {
                 val ok = repo.call { refresh() }.ok
                 loadStatus()
                 loadEnergy()
+                loadSpot()
                 flash(if (ok) "Päivitetty" else "MELCloud-haku epäonnistui")
             } catch (_: SessionExpiredException) {
             } catch (e: Exception) {

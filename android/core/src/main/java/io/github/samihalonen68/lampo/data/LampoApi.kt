@@ -49,4 +49,7 @@ interface LampoApi {
 
     @POST("api/energy/refresh")
     suspend fun energyRefresh(): EnergyRefreshResponse
+
+    @GET("api/spot/prices")
+    suspend fun spotPrices(@Query("days") days: Int = 2): SpotPrices
 }

@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samihalonen68.lampo.data.EnergyDaily
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -76,6 +78,16 @@ private fun chartDays(d: EnergyDaily): List<ChartDay> {
 @Composable
 fun EnergyScreen(vm: EnergyViewModel, ui: EnergyUi, contentPadding: PaddingValues) {
     LaunchedEffect(Unit) { vm.load() }
+    // Moves the spot chart's "now" marker every minute and reloads the prices every 15 min
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        var ticks = 0
+        while (true) {
+            delay(60_000)
+            now = Instant.now()
+            if (++ticks % 15 == 0) vm.loadSpot()
+        }
+    }
     val data = ui.data
     val days = remember(data) { data?.let(::chartDays) ?: emptyList() }
     val measured = data?.days ?: emptyList()
@@ -88,6 +100,10 @@ fun EnergyScreen(vm: EnergyViewModel, ui: EnergyUi, contentPadding: PaddingValue
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        ui.spotError?.let { item { Text("Pörssihinnat: $it", color = MaterialTheme.colorScheme.error) } }
+        ui.spot?.takeIf { it.enabled }?.let { spot ->
+            item(key = "spot") { SpotCard(spot, ui.spotDay, vm::selectSpotDay, now) }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sähkönkulutus", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))

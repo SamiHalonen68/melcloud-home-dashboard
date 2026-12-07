@@ -15,13 +15,18 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.samihalonen68.lampo.data.EnergyDay
+import io.github.samihalonen68.lampo.data.SpotDay
 import io.github.samihalonen68.lampo.data.Status
+import io.github.samihalonen68.lampo.data.fmtCents
+import io.github.samihalonen68.lampo.data.priceAt
+import io.github.samihalonen68.lampo.data.startHm
+import io.github.samihalonen68.lampo.data.today
 import kotlinx.coroutines.Dispatchers
 import java.util.Locale
 
 /**
- * Tile: room temperature, set point, hot water, outdoor temperature and the previous day's
- * electricity consumption. Tapping opens the app.
+ * Tile: room temperature, set point, hot water, outdoor temperature, the previous day's
+ * electricity consumption and today's spot prices. Tapping opens the app.
  * The system refreshes the tile about every 10 minutes (and when it becomes visible).
  */
 class LampoTileService : TileService() {
@@ -36,10 +41,14 @@ class LampoTileService : TileService() {
                 if (loggedIn) app.repository.call { energyDaily(days = 2) }.takeIf { it.enabled }?.days?.lastOrNull()
                 else null
             }.getOrNull()
+            // Today's spot prices; absent if disabled or not fetched yet
+            val spot = runCatching {
+                if (loggedIn) app.repository.call { spotPrices(days = 1) }.takeIf { it.enabled }?.today() else null
+            }.getOrNull()
             TileBuilders.Tile.Builder()
                 .setResourcesVersion(RESOURCES_VERSION)
                 .setFreshnessIntervalMillis(10 * 60 * 1000L)
-                .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(status, energy, loggedIn)))
+                .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(status, energy, spot, loggedIn)))
                 .build()
         }
 
@@ -50,7 +59,7 @@ class LampoTileService : TileService() {
             ResourceBuilders.Resources.Builder().setVersion(RESOURCES_VERSION).build()
         }
 
-    private fun layout(st: Status?, energy: EnergyDay?, loggedIn: Boolean): LayoutElementBuilders.LayoutElement {
+    private fun layout(st: Status?, energy: EnergyDay?, spot: SpotDay?, loggedIn: Boolean): LayoutElementBuilders.LayoutElement {
         val column = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         val d = st?.devices?.firstOrNull()
@@ -66,6 +75,13 @@ class LampoTileService : TileService() {
             d.outdoorTemp?.let { column.addContent(text("Ulkona ${fmtTemp(it)}", 16f, OUTDOOR)) }
             energy?.let { e ->
                 column.addContent(text("Sähkö ${energyDayLabel(e.date)} ${fmtKwh(e.kwh)}", 14f, ENERGY_ARGB.toInt()))
+            }
+            // Spot prices (c/kWh): now and average, then cheapest and most expensive with start times
+            spot?.let { s ->
+                val now = s.priceAt()?.let { "nyt ${fmtCents(it.price)} · " } ?: ""
+                column.addContent(text("${now}ka ${fmtCents(s.avg)} c", 12f, ENERGY_ARGB.toInt()))
+                column.addContent(text("↓${fmtCents(s.min.price)} ${s.min.startHm()} · ↑${fmtCents(s.max.price)} ${s.max.startHm()}",
+                    12f, MUTED))
             }
             if (st.unacknowledgedAlerts > 0) {
                 column.addContent(spacer(4f))

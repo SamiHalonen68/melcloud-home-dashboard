@@ -28,9 +28,10 @@ output are in English.
 - **Web app** (Vue 3): live status, zone and hot-water set points, forced hot water,
   history charts, alerts, alert rule editor, daily electricity consumption.
 - **Android app** (Kotlin, Jetpack Compose): status and controls, alerts with push
-  notifications (FCM), electricity tab.
+  notifications (FCM), electricity tab with spot prices.
 - **Wear OS app and tile** (Galaxy Watch): room and hot-water temperatures with set-point
-  controls, outdoor temperature, yesterday's electricity consumption, alerts.
+  controls, outdoor temperature, yesterday's electricity consumption, today's spot prices
+  (now, average, cheapest and most expensive with times), alerts.
 - **Alert engine:** thresholds with duration and hysteresis, "set point changed elsewhere"
   detection, device errors, connection loss; notifications via ntfy and/or FCM.
 - **External sensors:** TFA WeatherHub / Mobile Alerts sensors (temperature, humidity),

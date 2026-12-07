@@ -141,6 +141,34 @@ data class EnergyDaily(
 @Serializable
 data class EnergyRefreshResponse(val ok: Boolean = false, @SerialName("last_error") val lastError: String? = null)
 
+/** One spot market period: ts = start (UTC ISO), price in c/kWh incl. VAT. */
+@Serializable
+data class SpotPrice(val ts: String, val minutes: Int = 60, val price: Double)
+
+/** One Finnish calendar day of spot prices. avg is time-weighted. */
+@Serializable
+data class SpotDay(
+    val date: String,
+    val complete: Boolean = false,
+    val avg: Double,
+    val min: SpotPrice,
+    val max: SpotPrice,
+    val prices: List<SpotPrice> = emptyList(),
+)
+
+/** GET /api/spot/prices: days from today on (tomorrow only once published). */
+@Serializable
+data class SpotPrices(
+    val enabled: Boolean = false,
+    val source: String? = null,
+    @SerialName("vat_pct") val vatPct: Double = 0.0,
+    val days: List<SpotDay> = emptyList(),
+    val current: SpotPrice? = null,
+    @SerialName("fallback_reason") val fallbackReason: String? = null,
+    @SerialName("last_fetch") val lastFetch: String? = null,
+    @SerialName("last_error") val lastError: String? = null,
+)
+
 /** UI names (Finnish) for MELCloud operation modes (same as in the web frontend). */
 val STATUS_LABELS = mapOf(
     "Stop" to "Seis",

@@ -46,7 +46,11 @@ import io.github.samihalonen68.lampo.data.Device
 import io.github.samihalonen68.lampo.data.Limits
 import io.github.samihalonen68.lampo.data.STATUS_LABELS
 import io.github.samihalonen68.lampo.data.Sensor
+import io.github.samihalonen68.lampo.data.fmtCents
+import io.github.samihalonen68.lampo.data.priceAt
+import io.github.samihalonen68.lampo.data.span
 import kotlinx.coroutines.delay
+import java.time.Instant
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -127,11 +131,21 @@ private fun StatusScreen(vm: WearViewModel, onAlerts: () -> Unit) {
             }
         }
     }
-    // Electricity consumption changes once a day: fetch on open and rarely after that
+    // Electricity consumption changes once a day and spot prices once a day: fetch on open and
+    // rarely after that. The "now" price is picked locally from today's prices every minute.
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                vm.loadEnergy(); delay(10 * 60_000)
+                vm.loadEnergy(); vm.loadSpot(); delay(10 * 60_000)
+            }
+        }
+    }
+    val spot by vm.spot.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = Instant.now(); delay(60_000)
             }
         }
     }
@@ -151,6 +165,15 @@ private fun StatusScreen(vm: WearViewModel, onAlerts: () -> Unit) {
             st.devices.forEach { d -> deviceItems(d, st.limits, vm) }
             energy?.let { e ->
                 item(key = "energy") { BigValue(fmtKwh(e.kwh), "sähkö ${energyDayLabel(e.date)}", EnergyColor) }
+            }
+            spot?.let { day ->
+                item(key = "spot-h") { ListHeader { Text("Pörssisähkö c/kWh") } }
+                day.priceAt(now)?.let { p ->
+                    item(key = "spot-now") { BigValue(fmtCents(p.price), "nyt ${p.span()}", RoomColor) }
+                }
+                item(key = "spot-avg") { SpotRow("Keskihinta", fmtCents(day.avg), null) }
+                item(key = "spot-min") { SpotRow("Halvin", fmtCents(day.min.price), day.min.span()) }
+                item(key = "spot-max") { SpotRow("Kallein", fmtCents(day.max.price), day.max.span()) }
             }
             if (st.sensors.isNotEmpty()) {
                 item { ListHeader { Text("Anturit") } }
@@ -203,6 +226,17 @@ private fun BigValue(value: String, caption: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text(value, style = MaterialTheme.typography.displaySmall, color = color, maxLines = 1)
         Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SpotRow(label: String, value: String, time: String?) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            time?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(value, style = MaterialTheme.typography.titleMedium, color = EnergyColor)
     }
 }
 
